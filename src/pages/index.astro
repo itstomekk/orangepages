@@ -1,0 +1,176 @@
+---
+import Base from '@/layouts/Base.astro';
+import Nav from '@/components/Nav.astro';
+import ProjectCard from '@/components/ProjectCard.astro';
+import StatusBadge from '@/components/StatusBadge.astro';
+import { getCollection } from 'astro:content';
+
+const allProjects = await getCollection('projects');
+const allIdeas = await getCollection('ideas');
+const allSources = await getCollection('sources');
+
+const totalIndexed = 988;
+const aliveCount = allProjects.filter(p => p.data.status === 'alive').length;
+const deadCount = allProjects.filter(p => p.data.status === 'dead').length;
+const dormantCount = allProjects.filter(p => p.data.status === 'dormant').length;
+
+// Featured: alive projects first, then by name
+const featured = allProjects
+  .filter(p => p.data.status === 'alive')
+  .sort(() => Math.random() - 0.5)
+  .slice(0, 6);
+
+const recentIdeas = allIdeas.slice(0, 3);
+---
+
+<Base>
+  <Nav />
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 pt-16 pb-12">
+      <div class="max-w-3xl">
+        <div class="inline-flex items-center gap-2 text-xs font-mono px-3 py-1.5 rounded-full border mb-6"
+          style="border-color: var(--border); color: var(--muted); background: var(--card);">
+          <span class="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse"></span>
+          Beta · {allProjects.length} deeply analyzed · {totalIndexed} total indexed
+        </div>
+
+        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight mb-6" style="color: var(--fg);">
+          The directory of<br />
+          <span class="text-orange-500">Bitcoin projects</span>
+        </h1>
+
+        <p class="text-lg leading-relaxed mb-8 max-w-2xl" style="color: var(--muted);">
+          Browse what bitcoin builders have shipped across {allSources.length} hackathons since 2011.
+          Find the gaps. Know what's been tried. Build what's next.
+        </p>
+
+        <div class="flex flex-wrap gap-3">
+          <a href="/projects"
+            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-medium transition-colors text-sm">
+            Browse Projects
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </a>
+          <a href="/ideas"
+            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border font-medium transition-colors text-sm hover:border-orange-400 hover:text-orange-500"
+            style="border-color: var(--border); color: var(--muted);">
+            See {allIdeas.length} open ideas
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stats strip -->
+    <section class="border-y" style="border-color: var(--border); background: var(--card);">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-6">
+          {[
+            { num: totalIndexed, label: 'projects indexed', sub: `${allProjects.length} deeply analyzed` },
+            { num: allSources.length, label: 'hackathons', sub: 'since 2011' },
+            { num: aliveCount, label: 'still alive', sub: 'and shipping', color: 'text-emerald-500' },
+            { num: allIdeas.length, label: 'open ideas', sub: 'gaps to build', color: 'text-orange-500' },
+          ].map(({ num, label, sub, color }) => (
+            <div>
+              <div class={`text-3xl font-bold tracking-tight ${color ?? ''}`} style={color ? '' : 'color: var(--fg);'}>{num}</div>
+              <div class="text-sm font-medium mt-0.5" style="color: var(--fg);">{label}</div>
+              <div class="text-xs" style="color: var(--muted);">{sub}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Featured alive projects -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 py-12">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h2 class="text-xl font-bold" style="color: var(--fg);">Still alive</h2>
+          <p class="text-sm mt-0.5" style="color: var(--muted);">Projects that are actively maintained</p>
+        </div>
+        <a href="/projects?status=alive" class="text-sm text-orange-500 hover:text-orange-600 transition-colors">
+          View all →
+        </a>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {featured.map(p => (
+          <ProjectCard layout="card" slug={p.slug} {...p.data} />
+        ))}
+      </div>
+    </section>
+
+    <!-- Status breakdown -->
+    <section class="border-t" style="border-color: var(--border);">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-12">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+          <div>
+            <h2 class="text-xl font-bold mb-2" style="color: var(--fg);">What happened to them?</h2>
+            <p class="text-sm mb-6" style="color: var(--muted);">
+              Most hackathon projects don't survive. That's the data. It tells you where the hard problems are.
+            </p>
+            <div class="space-y-3">
+              {[
+                { label: 'Alive', count: aliveCount, total: allProjects.length, cls: 'bg-emerald-500' },
+                { label: 'Dormant', count: dormantCount, total: allProjects.length, cls: 'bg-amber-400' },
+                { label: 'Dead', count: deadCount, total: allProjects.length, cls: 'bg-stone-300 dark:bg-stone-600' },
+                { label: 'Wound down', count: allProjects.filter(p => p.data.status === 'wound-down').length, total: allProjects.length, cls: 'bg-red-400' },
+              ].map(({ label, count, total, cls }) => {
+                const pct = Math.round((count / total) * 100);
+                return (
+                  <div class="flex items-center gap-3">
+                    <div class="w-20 text-sm shrink-0" style="color: var(--muted);">{label}</div>
+                    <div class="flex-1 h-2 rounded-full overflow-hidden" style="background: var(--border);">
+                      <div class={`h-full rounded-full ${cls}`} style={`width: ${pct}%`}></div>
+                    </div>
+                    <div class="w-10 text-right text-sm font-mono" style="color: var(--muted);">{pct}%</div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <!-- Ideas preview -->
+          <div>
+            <h2 class="text-xl font-bold mb-2" style="color: var(--fg);">Open ideas</h2>
+            <p class="text-sm mb-5" style="color: var(--muted);">Gaps the archive reveals. Yours to build.</p>
+            <div class="space-y-3">
+              {recentIdeas.map(idea => (
+                <a href={`/ideas/${idea.slug}`}
+                  class="flex items-start gap-3 p-3 rounded-xl border transition-all hover:border-orange-300 hover:shadow-sm group"
+                  style="background: var(--card); border-color: var(--border);">
+                  <span class="text-orange-500 mt-0.5 shrink-0">◆</span>
+                  <div>
+                    <div class="text-sm font-medium group-hover:text-orange-500 transition-colors" style="color: var(--fg);">{idea.data.idea}</div>
+                    {idea.data.card_body && (
+                      <div class="text-xs mt-1 line-clamp-2" style="color: var(--muted);">{idea.data.card_body}</div>
+                    )}
+                  </div>
+                </a>
+              ))}
+              <a href="/ideas" class="text-sm text-orange-500 hover:text-orange-600 transition-colors inline-block mt-1">
+                See all {allIdeas.length} ideas →
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t py-8" style="border-color: var(--border);">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-2">
+          <span class="text-orange-500 font-bold">◈</span>
+          <span class="font-semibold text-sm" style="color: var(--fg);">Orange Pages</span>
+          <span class="text-xs" style="color: var(--muted);">· Beta</span>
+        </div>
+        <div class="flex items-center gap-4 text-xs" style="color: var(--muted);">
+          <a href="https://github.com/itstomekk/orangepages" target="_blank" rel="noopener"
+            class="hover:text-orange-500 transition-colors">Open source</a>
+          <span>·</span>
+          <span>Data: MIT License</span>
+        </div>
+      </div>
+    </footer>
+  </main>
+</Base>

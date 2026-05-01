@@ -1,0 +1,136 @@
+---
+import Base from '@/layouts/Base.astro';
+import Nav from '@/components/Nav.astro';
+import { getCollection } from 'astro:content';
+
+const allProjects = await getCollection('projects');
+
+// Build builder index from project data
+const buildersMap = new Map<string, {
+  name: string;
+  slug: string;
+  projects: typeof allProjects;
+}>();
+
+for (const project of allProjects) {
+  const names = (project.data.builders ?? '').split(',').map(s => s.trim()).filter(Boolean);
+  for (const name of names) {
+    if (!name || name === 'null') continue;
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!buildersMap.has(slug)) buildersMap.set(slug, { name, slug, projects: [] });
+    buildersMap.get(slug)!.projects.push(project);
+  }
+}
+
+const builders = [...buildersMap.values()]
+  .sort((a, b) => b.projects.length - a.projects.length);
+
+// Load enriched builder profiles
+const builderProfiles = await getCollection('builders');
+const profileMap = new Map(builderProfiles.map(b => [b.slug, b.data]));
+---
+
+<Base title="Builders" description="Bitcoin project builders — individuals and organizations who have shipped at hackathons.">
+  <Nav />
+
+  <main id="main" class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold tracking-tight mb-1" style="color: var(--fg);">Builders</h1>
+      <p class="text-sm" style="color: var(--muted);">
+        {builders.length} builders · individuals and organizations who shipped bitcoin projects
+      </p>
+    </div>
+
+    <!-- Search -->
+    <div class="relative mb-6 max-w-md">
+      <svg class="absolute left-3 top-1/2 -translate-y-1/2 opacity-40" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="6.5" cy="6.5" r="5.5"/><path d="m12 12 3 3"/>
+      </svg>
+      <input
+        id="builder-search"
+        type="search"
+        placeholder="Search builders…"
+        class="w-full pl-9 pr-4 py-2.5 text-sm rounded-lg border outline-none transition-colors focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+        style="background: var(--card); border-color: var(--border); color: var(--fg);"
+      />
+    </div>
+
+    <!-- Filter: multi-project only -->
+    <div class="flex items-center gap-3 mb-6">
+      <label class="flex items-center gap-2 cursor-pointer text-sm" style="color: var(--muted);">
+        <input type="checkbox" id="multi-only" class="rounded accent-orange-500" />
+        Show only builders with multiple projects
+      </label>
+    </div>
+
+    <!-- Builder grid -->
+    <div id="builders-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+      {builders.map(({ name, slug, projects }) => {
+        const profile = profileMap.get(slug);
+        const initials = name.split(/\s+/).map(w => w[0]).join('').slice(0,2).toUpperCase();
+        const color = `hsl(${Math.abs(name.charCodeAt(0)*31)%360},65%,55%)`;
+        const aliveCount = projects.filter(p => p.data.status === 'alive').length;
+
+        return (
+          <a
+            href={`/builders/${slug}`}
+            data-builder-name={name.toLowerCase()}
+            data-project-count={projects.length}
+            class="group flex flex-col gap-3 p-4 rounded-xl border transition-all hover:border-orange-300 hover:shadow-sm"
+            style="background: var(--card); border-color: var(--border);"
+          >
+            <div class="flex items-center gap-3">
+              {profile?.icon_url ? (
+                <img src={profile.icon_url} alt={name} width="36" height="36" class="rounded-lg object-contain w-9 h-9" loading="lazy" />
+              ) : (
+                <span class="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold text-white shrink-0"
+                  style={`background: ${color};`}>{initials}</span>
+              )}
+              <div class="min-w-0">
+                <div class="font-semibold text-sm truncate group-hover:text-orange-500 transition-colors" style="color: var(--fg);">{name}</div>
+                {profile?.type && (
+                  <div class="text-xs capitalize" style="color: var(--muted);">{profile.type}</div>
+                )}
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs" style="color: var(--muted);">
+              <span>{projects.length} project{projects.length !== 1 ? 's' : ''}</span>
+              {aliveCount > 0 && (
+                <span class="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  {aliveCount} alive
+                </span>
+              )}
+            </div>
+
+            {profile?.description && (
+              <p class="text-xs leading-relaxed line-clamp-2" style="color: var(--muted);">{profile.description}</p>
+            )}
+          </a>
+        );
+      })}
+    </div>
+  </main>
+</Base>
+
+<script>
+  const input = document.getElementById('builder-search') as HTMLInputElement;
+  const multiOnly = document.getElementById('multi-only') as HTMLInputElement;
+  const cards = document.querySelectorAll('[data-builder-name]') as NodeListOf<HTMLElement>;
+
+  function filter() {
+    const q = input.value.toLowerCase().trim();
+    const multi = multiOnly.checked;
+    cards.forEach(card => {
+      const name = card.dataset.builderName || '';
+      const count = parseInt(card.dataset.projectCount || '1');
+      const matchesSearch = !q || name.includes(q);
+      const matchesMulti = !multi || count > 1;
+      card.style.display = matchesSearch && matchesMulti ? '' : 'none';
+    });
+  }
+
+  input?.addEventListener('input', filter);
+  multiOnly?.addEventListener('change', filter);
+</script>

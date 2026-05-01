@@ -1,0 +1,398 @@
+---
+import Base from '@/layouts/Base.astro';
+import Nav from '@/components/Nav.astro';
+import ProjectCard from '@/components/ProjectCard.astro';
+import StatusBadge from '@/components/StatusBadge.astro';
+import { getCollection } from 'astro:content';
+
+const allProjects = await getCollection('projects');
+
+// Build filter option sets from the data
+const allStatuses = ['alive', 'dormant', 'dead', 'wound-down'];
+const allTypes = [...new Set(
+  allProjects.flatMap(p => p.data.product_type?.split(',').map(s => s.trim()) ?? []).filter(Boolean)
+)].sort();
+const allCategories = [...new Set(
+  allProjects.flatMap(p => p.data.categories?.split(',').map(s => s.trim()) ?? []).filter(Boolean)
+)].sort();
+const allSpecs = [...new Set(
+  allProjects.flatMap(p => p.data.specs?.split(',').map(s => s.trim()) ?? []).filter(Boolean)
+)].sort();
+
+// Serialize for client-side search
+const projectsData = allProjects.map(p => ({
+  slug: p.slug,
+  name: p.data.name,
+  description: p.data.description ?? '',
+  status: p.data.status ?? '',
+  year: p.data.year ?? '',
+  categories: p.data.categories ?? '',
+  product_type: p.data.product_type ?? '',
+  specs: p.data.specs ?? '',
+  builders: p.data.builders ?? '',
+  hackathon: p.data.hackathon ?? '',
+  icon_url: p.data.icon_url ?? null,
+  icon_local: p.data.icon_local ?? null,
+}));
+---
+
+<Base title="Projects" description="Browse 988 Bitcoin projects across 118 hackathons since 2011.">
+  <Nav />
+
+  <main id="main" class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+    <!-- Page header -->
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold tracking-tight mb-1" style="color: var(--fg);">Projects</h1>
+      <p class="text-sm" style="color: var(--muted);">
+        {allProjects.length} deeply analyzed · 988 total indexed across 118 hackathons since 2011
+      </p>
+    </div>
+
+    <!-- Search + controls bar -->
+    <div class="flex flex-col sm:flex-row gap-3 mb-6">
+      <div class="relative flex-1">
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 opacity-40" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="6.5" cy="6.5" r="5.5"/><path d="m12 12 3 3"/>
+        </svg>
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Search projects, builders, technologies…"
+          class="w-full pl-9 pr-4 py-2.5 text-sm rounded-lg border outline-none transition-colors focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900"
+          style="background: var(--card); border-color: var(--border); color: var(--fg);"
+          autocomplete="off"
+        />
+      </div>
+
+      <!-- Layout switcher (dev only — shown via ?dev=1 or Alt+L) -->
+      <div id="layout-switcher" class="hidden items-center gap-1 p-1 rounded-lg border" style="border-color: var(--border); background: var(--card);">
+        {[
+          { id: 'card', label: '⊞', title: 'Cards' },
+          { id: 'list', label: '≡', title: 'List' },
+          { id: 'table', label: '⊟', title: 'Table' },
+        ].map(({ id, label, title }) => (
+          <button
+            data-layout={id}
+            class="layout-btn px-2.5 py-1.5 rounded-md text-sm font-mono transition-colors"
+            style="color: var(--muted);"
+            title={title}
+          >{label}</button>
+        ))}
+      </div>
+
+      <span id="result-count" class="hidden sm:flex items-center text-xs px-3 py-2 rounded-lg border shrink-0" style="border-color: var(--border); color: var(--muted); background: var(--card);">
+        <span id="count-num">{allProjects.length}</span>&nbsp;projects
+      </span>
+    </div>
+
+    <div class="flex gap-6">
+      <!-- Sidebar filters -->
+      <aside id="filters-sidebar" class="hidden lg:block w-52 shrink-0">
+        <div class="sticky top-20 space-y-5">
+
+          <!-- Status -->
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--muted);">Status</div>
+            <div class="space-y-1">
+              {allStatuses.map(s => (
+                <label class="flex items-center gap-2 cursor-pointer group">
+                  <input type="checkbox" data-filter="status" value={s}
+                    class="rounded border accent-orange-500" style="border-color: var(--border);" />
+                  <StatusBadge status={s} size="sm" />
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <!-- Product type -->
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--muted);">Type</div>
+            <div class="space-y-0.5 max-h-48 overflow-y-auto pr-1">
+              {allTypes.map(t => (
+                <label class="flex items-center gap-2 cursor-pointer py-0.5">
+                  <input type="checkbox" data-filter="type" value={t}
+                    class="rounded border accent-orange-500" style="border-color: var(--border);" />
+                  <span class="text-xs capitalize" style="color: var(--muted);">{t}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <!-- Categories / tech -->
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--muted);">Technology</div>
+            <div class="space-y-0.5 max-h-52 overflow-y-auto pr-1">
+              {allCategories.map(c => (
+                <label class="flex items-center gap-2 cursor-pointer py-0.5">
+                  <input type="checkbox" data-filter="category" value={c}
+                    class="rounded border accent-orange-500" style="border-color: var(--border);" />
+                  <span class="text-xs" style="color: var(--muted);">{c}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <!-- Clear -->
+          <button id="clear-filters" class="text-xs text-orange-500 hover:text-orange-600 transition-colors hidden">
+            Clear all filters
+          </button>
+        </div>
+      </aside>
+
+      <!-- Project grid/list/table -->
+      <div class="flex-1 min-w-0">
+        <!-- Mobile filter strip -->
+        <div class="flex lg:hidden gap-2 mb-4 overflow-x-auto pb-1">
+          <button data-filter="status" value="alive"
+            class="filter-chip shrink-0 text-xs px-3 py-1.5 rounded-full border transition-colors"
+            style="border-color: var(--border); color: var(--muted);">Alive</button>
+          <button data-filter="status" value="dormant"
+            class="filter-chip shrink-0 text-xs px-3 py-1.5 rounded-full border transition-colors"
+            style="border-color: var(--border); color: var(--muted);">Dormant</button>
+          <button data-filter="status" value="dead"
+            class="filter-chip shrink-0 text-xs px-3 py-1.5 rounded-full border transition-colors"
+            style="border-color: var(--border); color: var(--muted);">Dead</button>
+          {['lightning', 'onchain', 'cashu', 'nostr', 'fedimint'].map(tech => (
+            <button data-filter="category" value={tech}
+              class="filter-chip shrink-0 text-xs px-3 py-1.5 rounded-full border transition-colors"
+              style="border-color: var(--border); color: var(--muted);">{tech}</button>
+          ))}
+        </div>
+
+        <!-- Card grid (default) -->
+        <div id="view-card" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+          {projectsData.map(p => (
+            <div data-project-card data-slug={p.slug}>
+              <ProjectCard layout="card" {...p} />
+            </div>
+          ))}
+        </div>
+
+        <!-- List view -->
+        <div id="view-list" class="hidden flex-col divide-y" style="border-color: var(--border);">
+          {projectsData.map(p => (
+            <div data-project-list data-slug={p.slug}>
+              <ProjectCard layout="list" {...p} />
+            </div>
+          ))}
+        </div>
+
+        <!-- Table view -->
+        <div id="view-table" class="hidden overflow-x-auto">
+          <table class="w-full border-collapse text-sm">
+            <thead>
+              <tr class="border-b" style="border-color: var(--border);">
+                <th class="w-8 py-2 px-3"></th>
+                <th class="text-left py-2 pr-4 text-xs font-semibold uppercase tracking-wider" style="color: var(--muted);">Name</th>
+                <th class="text-left py-2 pr-4 text-xs font-semibold uppercase tracking-wider" style="color: var(--muted);">Year</th>
+                <th class="text-left py-2 pr-4 text-xs font-semibold uppercase tracking-wider hidden md:table-cell" style="color: var(--muted);">Type</th>
+                <th class="text-left py-2 pr-4 text-xs font-semibold uppercase tracking-wider hidden lg:table-cell" style="color: var(--muted);">Technology</th>
+                <th class="text-left py-2 text-xs font-semibold uppercase tracking-wider" style="color: var(--muted);">Status</th>
+              </tr>
+            </thead>
+            <tbody id="table-body">
+              {projectsData.map(p => (
+                <tr
+                  data-project-row
+                  data-slug={p.slug}
+                  class="group cursor-pointer border-b transition-colors hover:bg-orange-50 dark:hover:bg-orange-950/20"
+                  style="border-color: var(--border);"
+                  onclick={`window.location.href='/projects/${p.slug}'`}
+                >
+                  <td class="py-2 px-3">
+                    <div class="w-6 h-6 rounded text-white flex items-center justify-center text-xs font-bold"
+                      style={`background: hsl(${Math.abs(p.name.charCodeAt(0) * 31) % 360}, 65%, 55%);`}>
+                      {p.name[0]}
+                    </div>
+                  </td>
+                  <td class="py-2 pr-4 font-medium group-hover:text-orange-500 transition-colors" style="color: var(--fg);">{p.name}</td>
+                  <td class="py-2 pr-4 font-mono text-xs" style="color: var(--muted);">{p.year || '—'}</td>
+                  <td class="py-2 pr-4 text-xs hidden md:table-cell" style="color: var(--muted);">{p.product_type.split(',')[0]?.trim() || '—'}</td>
+                  <td class="py-2 pr-4 text-xs hidden lg:table-cell" style="color: var(--muted);">{p.categories.split(',').slice(0,2).map(s=>s.trim()).join(', ') || '—'}</td>
+                  <td class="py-2">
+                    <span class={`inline-flex items-center rounded-full font-medium text-xs px-2 py-0.5 ${
+                      p.status === 'alive' ? 'status-alive' :
+                      p.status === 'dormant' ? 'status-dormant' :
+                      p.status === 'dead' ? 'status-dead' :
+                      p.status === 'wound-down' ? 'status-wound-down' : 'status-unknown'
+                    }`}>{p.status || '—'}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty state -->
+        <div id="empty-state" class="hidden py-16 text-center">
+          <div class="text-4xl mb-3">◈</div>
+          <div class="font-medium mb-1" style="color: var(--fg);">No projects found</div>
+          <div class="text-sm" style="color: var(--muted);">Try a different search or clear the filters</div>
+          <button onclick="document.getElementById('search-input').value=''; window.filterProjects();" class="mt-4 text-sm text-orange-500 hover:text-orange-600">Clear search</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</Base>
+
+<script define:vars={{ projectsData }}>
+  // ── State
+  let activeLayout = localStorage.getItem('op-layout') || 'card';
+  let searchQuery = '';
+  const activeFilters = { status: new Set(), type: new Set(), category: new Set() };
+
+  // ── Layout switcher
+  const views = { card: 'view-card', list: 'view-list', table: 'view-table' };
+
+  function setLayout(l) {
+    activeLayout = l;
+    localStorage.setItem('op-layout', l);
+    for (const [key, id] of Object.entries(views)) {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden', key !== l);
+      if (el && key !== 'card') el.classList.toggle('flex', key === 'list' && key === l);
+    }
+    document.querySelectorAll('.layout-btn').forEach(btn => {
+      const active = btn.dataset.layout === l;
+      btn.style.background = active ? 'var(--accent)' : 'transparent';
+      btn.style.color = active ? 'white' : 'var(--muted)';
+    });
+  }
+
+  document.querySelectorAll('.layout-btn').forEach(btn => {
+    btn.addEventListener('click', () => setLayout(btn.dataset.layout));
+  });
+
+  // Show layout switcher in dev mode
+  const devMode = new URLSearchParams(location.search).has('dev') ||
+    localStorage.getItem('op-dev') === '1';
+  if (devMode) {
+    const ls = document.getElementById('layout-switcher');
+    if (ls) ls.classList.replace('hidden', 'flex');
+  }
+
+  // Alt+L to toggle layout switcher
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey && e.key === 'l') {
+      localStorage.setItem('op-dev', '1');
+      const ls = document.getElementById('layout-switcher');
+      if (ls) ls.classList.replace('hidden', 'flex');
+    }
+  });
+
+  setLayout(activeLayout);
+
+  // ── Search + filter engine
+  function normalize(s) {
+    return (s || '').toLowerCase();
+  }
+
+  function matchesSearch(p) {
+    if (!searchQuery) return true;
+    const q = normalize(searchQuery);
+    return normalize(p.name).includes(q)
+      || normalize(p.description).includes(q)
+      || normalize(p.builders).includes(q)
+      || normalize(p.categories).includes(q)
+      || normalize(p.specs).includes(q)
+      || normalize(p.hackathon).includes(q)
+      || normalize(p.product_type).includes(q);
+  }
+
+  function matchesFilters(p) {
+    if (activeFilters.status.size > 0 && !activeFilters.status.has(p.status)) return false;
+    if (activeFilters.type.size > 0) {
+      const types = p.product_type.split(',').map(s => s.trim());
+      if (!types.some(t => activeFilters.type.has(t))) return false;
+    }
+    if (activeFilters.category.size > 0) {
+      const cats = p.categories.split(',').map(s => s.trim());
+      if (!cats.some(c => activeFilters.category.has(c))) return false;
+    }
+    return true;
+  }
+
+  window.filterProjects = function () {
+    let visible = 0;
+    const slugSet = new Set(
+      projectsData.filter(p => matchesSearch(p) && matchesFilters(p)).map(p => p.slug)
+    );
+
+    // Update all views
+    document.querySelectorAll('[data-project-card],[data-project-list],[data-project-row]').forEach(el => {
+      const slug = el.dataset.projectCard ?? el.dataset.projectList ?? el.dataset.slug;
+      const show = slugSet.has(el.dataset.slug || slug);
+      el.style.display = show ? '' : 'none';
+      if (show) visible++;
+    });
+
+    document.getElementById('count-num').textContent = String(slugSet.size);
+    document.getElementById('empty-state').classList.toggle('hidden', slugSet.size > 0);
+
+    // Clear button
+    const hasFilters = activeFilters.status.size + activeFilters.type.size + activeFilters.category.size > 0;
+    const clearBtn = document.getElementById('clear-filters');
+    if (clearBtn) clearBtn.classList.toggle('hidden', !hasFilters && !searchQuery);
+  };
+
+  // ── Search input
+  const searchInput = document.getElementById('search-input');
+  searchInput?.addEventListener('input', (e) => {
+    searchQuery = e.target.value.trim();
+    window.filterProjects();
+  });
+
+  // ── Sidebar checkboxes
+  document.querySelectorAll('input[data-filter]').forEach(checkbox => {
+    checkbox.addEventListener('change', () => {
+      const { filter, value: val } = checkbox.dataset;
+      const key = filter === 'status' ? 'status' : filter === 'type' ? 'type' : 'category';
+      // value comes from the checkbox value attribute
+      const checkVal = checkbox.value;
+      if (checkbox.checked) activeFilters[key].add(checkVal);
+      else activeFilters[key].delete(checkVal);
+      window.filterProjects();
+    });
+  });
+
+  // ── Mobile filter chips
+  document.querySelectorAll('.filter-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const { filter, value: val } = chip.dataset;
+      const key = filter === 'status' ? 'status' : 'category';
+      const checkVal = chip.getAttribute('value');
+      const active = activeFilters[key].has(checkVal);
+      if (active) {
+        activeFilters[key].delete(checkVal);
+        chip.style.background = '';
+        chip.style.color = 'var(--muted)';
+        chip.style.borderColor = 'var(--border)';
+      } else {
+        activeFilters[key].add(checkVal);
+        chip.style.background = 'var(--accent)';
+        chip.style.color = 'white';
+        chip.style.borderColor = 'transparent';
+      }
+      window.filterProjects();
+    });
+  });
+
+  // ── Clear all
+  document.getElementById('clear-filters')?.addEventListener('click', () => {
+    activeFilters.status.clear();
+    activeFilters.type.clear();
+    activeFilters.category.clear();
+    document.querySelectorAll('input[data-filter]').forEach(cb => { cb.checked = false; });
+    document.querySelectorAll('.filter-chip').forEach(chip => {
+      chip.style.background = '';
+      chip.style.color = 'var(--muted)';
+      chip.style.borderColor = 'var(--border)';
+    });
+    searchQuery = '';
+    if (searchInput) searchInput.value = '';
+    window.filterProjects();
+  });
+
+  // Init count display
+  document.getElementById('result-count')?.classList.remove('hidden');
+</script>
