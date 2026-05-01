@@ -1,0 +1,175 @@
+---
+import Base from '@/layouts/Base.astro';
+import Nav from '@/components/Nav.astro';
+import ProjectCard from '@/components/ProjectCard.astro';
+import { getCollection } from 'astro:content';
+
+const allProjects = await getCollection('projects');
+const allBuilderProfiles = await getCollection('builders');
+
+// Build all builder slugs from project data
+const buildersMap = new Map<string, { name: string; slug: string; projects: typeof allProjects }>();
+for (const project of allProjects) {
+  const names = (project.data.builders ?? '').split(',').map(s => s.trim()).filter(Boolean);
+  for (const name of names) {
+    if (!name || name === 'null') continue;
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!buildersMap.has(slug)) buildersMap.set(slug, { name, slug, projects: [] });
+    buildersMap.get(slug)!.projects.push(project);
+  }
+}
+
+export async function getStaticPaths() {
+  const projects = await getCollection('projects');
+  const builderProfiles = await getCollection('builders');
+  const slugSet = new Set<string>();
+
+  for (const project of projects) {
+    const names = (project.data.builders ?? '').split(',').map(s => s.trim()).filter(Boolean);
+    for (const name of names) {
+      if (!name || name === 'null') continue;
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      slugSet.add(slug);
+    }
+  }
+
+  return [...slugSet].map(slug => ({ params: { slug } }));
+}
+
+const { slug } = Astro.params;
+const builderData = buildersMap.get(slug);
+const profile = allBuilderProfiles.find(b => b.slug === slug)?.data;
+
+if (!builderData) {
+  return Astro.redirect('/builders');
+}
+
+const { name, projects } = builderData;
+const aliveCount = projects.filter(p => p.data.status === 'alive').length;
+const years = [...new Set(projects.map(p => p.data.year).filter(Boolean))].sort();
+const color = `hsl(${Math.abs(name.charCodeAt(0)*31)%360},65%,55%)`;
+const initials = name.split(/\s+/).map(w => w[0]).join('').slice(0,2).toUpperCase();
+---
+
+<Base
+  title={name}
+  description={profile?.description ?? `${name} — Bitcoin builder with ${projects.length} project${projects.length !== 1 ? 's' : ''}.`}
+>
+  <Nav />
+
+  <main id="main" class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+    <!-- Breadcrumb -->
+    <nav class="flex items-center gap-2 text-xs mb-6" style="color: var(--muted);">
+      <a href="/builders" class="hover:text-orange-500 transition-colors">Builders</a>
+      <span>›</span>
+      <span style="color: var(--fg);">{name}</span>
+    </nav>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <!-- Main -->
+      <div class="lg:col-span-2">
+        <div class="flex items-start gap-4 mb-6">
+          {profile?.icon_url ? (
+            <img src={profile.icon_url} alt={name} width="56" height="56" class="rounded-xl object-contain" />
+          ) : (
+            <span class="w-14 h-14 rounded-xl flex items-center justify-center text-xl font-bold text-white shrink-0"
+              style={`background: ${color};`}>{initials}</span>
+          )}
+          <div>
+            <h1 class="text-2xl font-bold tracking-tight mb-0.5" style="color: var(--fg);">{name}</h1>
+            <div class="flex items-center gap-3 text-sm flex-wrap" style="color: var(--muted);">
+              {profile?.type && <span class="capitalize">{profile.type}</span>}
+              <span>{projects.length} project{projects.length !== 1 ? 's' : ''}</span>
+              {aliveCount > 0 && (
+                <span class="flex items-center gap-1 text-emerald-600">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  {aliveCount} alive
+                </span>
+              )}
+              {years.length > 0 && <span>{years[0]}{years.length > 1 ? `–${years[years.length-1]}` : ''}</span>}
+            </div>
+          </div>
+        </div>
+
+        {profile?.description && (
+          <p class="text-base leading-relaxed mb-8" style="color: var(--fg);">{profile.description}</p>
+        )}
+
+        <h2 class="text-sm font-semibold uppercase tracking-wider mb-4" style="color: var(--muted);">
+          Projects ({projects.length})
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {projects.map(p => (
+            <ProjectCard layout="card" slug={p.slug} {...p.data} />
+          ))}
+        </div>
+      </div>
+
+      <!-- Sidebar -->
+      <aside>
+        <div class="rounded-xl border p-5 space-y-4 sticky top-20" style="background: var(--card); border-color: var(--border);">
+          <!-- Links -->
+          <div class="space-y-2">
+            {profile?.website && (
+              <a href={profile.website} target="_blank" rel="noopener"
+                class="flex items-center gap-2 text-sm hover:text-orange-500 transition-colors"
+                style="color: var(--fg);">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                Website
+              </a>
+            )}
+            {profile?.github && (
+              <a href={`https://github.com/${profile.github}`} target="_blank" rel="noopener"
+                class="flex items-center gap-2 text-sm hover:text-orange-500 transition-colors"
+                style="color: var(--fg);">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+                @{profile.github}
+              </a>
+            )}
+            {profile?.twitter && (
+              <a href={`https://x.com/${profile.twitter.replace('@','')}`} target="_blank" rel="noopener"
+                class="flex items-center gap-2 text-sm hover:text-orange-500 transition-colors"
+                style="color: var(--fg);">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.737-8.835L1.254 2.25H8.08l4.259 5.63zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                {profile.twitter}
+              </a>
+            )}
+          </div>
+
+          {(profile?.founded || profile?.type) && (
+            <>
+              <hr style="border-color: var(--border);" />
+              <dl class="space-y-3">
+                {profile?.type && (
+                  <div>
+                    <dt class="text-xs uppercase tracking-wider" style="color: var(--muted);">Type</dt>
+                    <dd class="text-sm capitalize mt-0.5" style="color: var(--fg);">{profile.type}</dd>
+                  </div>
+                )}
+                {profile?.founded && (
+                  <div>
+                    <dt class="text-xs uppercase tracking-wider" style="color: var(--muted);">Founded</dt>
+                    <dd class="text-sm mt-0.5" style="color: var(--fg);">{profile.founded}</dd>
+                  </div>
+                )}
+              </dl>
+            </>
+          )}
+
+          <!-- Stats -->
+          <hr style="border-color: var(--border);" />
+          <div class="grid grid-cols-2 gap-3 text-center">
+            <div class="rounded-lg p-3" style="background: var(--bg);">
+              <div class="text-xl font-bold" style="color: var(--fg);">{projects.length}</div>
+              <div class="text-xs" style="color: var(--muted);">projects</div>
+            </div>
+            <div class="rounded-lg p-3" style="background: var(--bg);">
+              <div class="text-xl font-bold text-emerald-500">{aliveCount}</div>
+              <div class="text-xs" style="color: var(--muted);">alive</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</Base>

@@ -1,0 +1,135 @@
+---
+import Base from '@/layouts/Base.astro';
+import Nav from '@/components/Nav.astro';
+import { getCollection } from 'astro:content';
+
+const ideas = await getCollection('ideas');
+
+const categories = [...new Set(ideas.map(i => i.data.category).filter(Boolean))].sort();
+const archetypes = [...new Set(
+  ideas.flatMap(i => i.data.archetype?.split(',').map(s => s.trim()) ?? []).filter(Boolean)
+)].sort();
+---
+
+<Base title="Ideas" description="35 open gaps in the Bitcoin ecosystem, each anchored in a decade of past attempts.">
+  <Nav />
+
+  <main id="main" class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold tracking-tight mb-1" style="color: var(--fg);">Ideas</h1>
+      <p class="text-sm" style="color: var(--muted);">
+        {ideas.length} open gaps in the bitcoin ecosystem · each anchored in past attempts
+      </p>
+    </div>
+
+    <!-- Controls -->
+    <div class="flex flex-col sm:flex-row gap-3 mb-6">
+      <div class="relative flex-1 max-w-md">
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 opacity-40" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="6.5" cy="6.5" r="5.5"/><path d="m12 12 3 3"/>
+        </svg>
+        <input id="idea-search" type="search" placeholder="Search ideas…"
+          class="w-full pl-9 pr-4 py-2.5 text-sm rounded-lg border outline-none transition-colors focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+          style="background: var(--card); border-color: var(--border); color: var(--fg);" />
+      </div>
+
+      <!-- Category filter pills -->
+      <div class="flex items-center gap-2 overflow-x-auto pb-1">
+        <button data-cat="" class="cat-btn shrink-0 text-xs px-3 py-1.5 rounded-full border transition-colors"
+          style="background: var(--accent); color: white; border-color: transparent;">All</button>
+        {categories.map(cat => (
+          <button data-cat={cat} class="cat-btn shrink-0 text-xs px-3 py-1.5 rounded-full border capitalize transition-colors"
+            style="border-color: var(--border); color: var(--muted);">{cat}</button>
+        ))}
+      </div>
+    </div>
+
+    <!-- Ideas grid -->
+    <div id="ideas-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      {ideas.map(idea => {
+        const archs = idea.data.archetype?.split(',').map(s => s.trim()) ?? [];
+        const archColors = {
+          build: 'text-orange-500 border-orange-200 bg-orange-50 dark:border-orange-900 dark:bg-orange-950',
+          wire: 'text-emerald-600 border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950',
+          understand: 'text-blue-600 border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950',
+        };
+
+        return (
+          <a
+            href={`/ideas/${idea.slug}`}
+            data-idea-text={`${idea.data.idea} ${idea.data.card_body ?? ''} ${idea.data.category ?? ''}`}
+            data-idea-cat={idea.data.category ?? ''}
+            class="group flex flex-col gap-3 p-5 rounded-xl border transition-all hover:border-orange-300 hover:shadow-sm"
+            style="background: var(--card); border-color: var(--border);"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-orange-500 shrink-0 mt-0.5">◆</span>
+              <div class="flex flex-wrap gap-1 shrink-0">
+                {archs.map(a => (
+                  <span class={`text-xs px-2 py-0.5 rounded-full border font-medium ${archColors[a] ?? ''}`}>{a}</span>
+                ))}
+              </div>
+            </div>
+
+            <div class="font-semibold text-sm leading-snug group-hover:text-orange-500 transition-colors" style="color: var(--fg);">
+              {idea.data.idea}
+            </div>
+
+            {idea.data.card_body && (
+              <p class="text-xs leading-relaxed line-clamp-3" style="color: var(--muted);">
+                {idea.data.card_body}
+              </p>
+            )}
+
+            <div class="flex items-center justify-between text-xs pt-1" style="color: var(--muted);">
+              <span class="capitalize">{idea.data.category}</span>
+              <span class="group-hover:text-orange-500 transition-colors">Read more →</span>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+
+    <div id="ideas-empty" class="hidden py-16 text-center">
+      <div class="text-4xl mb-3">◆</div>
+      <div class="font-medium" style="color: var(--fg);">No ideas found</div>
+    </div>
+  </main>
+</Base>
+
+<script>
+  const searchInput = document.getElementById('idea-search') as HTMLInputElement;
+  const catBtns = document.querySelectorAll('.cat-btn') as NodeListOf<HTMLButtonElement>;
+  const cards = document.querySelectorAll('[data-idea-text]') as NodeListOf<HTMLElement>;
+  let activeCat = '';
+
+  function filter() {
+    const q = searchInput.value.toLowerCase().trim();
+    let visible = 0;
+    cards.forEach(card => {
+      const text = (card.dataset.ideaText || '').toLowerCase();
+      const cat = card.dataset.ideaCat || '';
+      const matchQ = !q || text.includes(q);
+      const matchCat = !activeCat || cat === activeCat;
+      const show = matchQ && matchCat;
+      card.style.display = show ? '' : 'none';
+      if (show) visible++;
+    });
+    document.getElementById('ideas-empty')?.classList.toggle('hidden', visible > 0);
+  }
+
+  searchInput?.addEventListener('input', filter);
+
+  catBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeCat = btn.dataset.cat || '';
+      catBtns.forEach(b => {
+        const active = b.dataset.cat === activeCat;
+        b.style.background = active ? 'var(--accent)' : '';
+        b.style.color = active ? 'white' : 'var(--muted)';
+        b.style.borderColor = active ? 'transparent' : 'var(--border)';
+      });
+      filter();
+    });
+  });
+</script>

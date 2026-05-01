@@ -1,0 +1,153 @@
+---
+import Base from '@/layouts/Base.astro';
+import Nav from '@/components/Nav.astro';
+import StatusBadge from '@/components/StatusBadge.astro';
+import { getCollection } from 'astro:content';
+
+export async function getStaticPaths() {
+  const ideas = await getCollection('ideas');
+  return ideas.map(i => ({ params: { slug: i.slug }, props: { idea: i } }));
+}
+
+const { idea } = Astro.props;
+const d = idea.data;
+
+// Find past products mentioned in the body markdown
+const allProjects = await getCollection('projects');
+const projectMap = new Map(allProjects.map(p => [p.slug, p]));
+
+// Extract past product refs from markdown body (lines starting with "- ProductName")
+const bodyText = idea.body ?? '';
+const pastSection = bodyText.split(/### Past products/i)[1] ?? '';
+const pastLines = pastSection.split('\n').filter(l => l.trim().startsWith('-'));
+
+const archetypeColors: Record<string, string> = {
+  build: 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-400',
+  wire: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400',
+  understand: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400',
+};
+
+const archs = d.archetype?.split(',').map(s => s.trim()) ?? [];
+const audiences = d.audiences?.split(',').map(s => s.trim()) ?? [];
+---
+
+<Base title={d.idea} description={d.card_body ?? d.idea}>
+  <Nav />
+
+  <main id="main" class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+    <!-- Breadcrumb -->
+    <nav class="flex items-center gap-2 text-xs mb-6" style="color: var(--muted);">
+      <a href="/ideas" class="hover:text-orange-500 transition-colors">Ideas</a>
+      <span>›</span>
+      <span style="color: var(--fg);" class="truncate">{d.idea}</span>
+    </nav>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <!-- Main -->
+      <div class="lg:col-span-2">
+        <div class="flex gap-2 mb-4">
+          {archs.map(a => (
+            <span class={`text-xs px-2.5 py-1 rounded-full font-medium ${archetypeColors[a] ?? ''}`}>{a}</span>
+          ))}
+        </div>
+
+        <h1 class="text-2xl font-bold tracking-tight mb-4 leading-snug" style="color: var(--fg);">{d.idea}</h1>
+
+        {d.body && (
+          <div class="text-base leading-relaxed mb-8 prose prose-stone dark:prose-invert max-w-none" style="color: var(--fg);">
+            <p>{d.body}</p>
+          </div>
+        )}
+
+        <!-- Past products section -->
+        {pastLines.length > 0 && (
+          <section class="mt-8">
+            <h2 class="text-sm font-semibold uppercase tracking-wider mb-4" style="color: var(--muted);">
+              Past attempts ({pastLines.length})
+            </h2>
+            <div class="space-y-3">
+              {pastLines.map(line => {
+                // Parse: "- ProductName (year, hackathon, status) — mechanism"
+                const dashIdx = line.indexOf(' — ');
+                const head = dashIdx > -1 ? line.slice(0, dashIdx) : line;
+                const mech = dashIdx > -1 ? line.slice(dashIdx + 3) : '';
+                const parenMatch = head.match(/^-\s*(.+?)\s*\(([^)]+)\)/);
+                const name = parenMatch ? parenMatch[1].trim() : head.replace(/^-\s*/, '').trim();
+                const meta = parenMatch ? parenMatch[2] : '';
+                const parts = meta.split(',').map(s => s.trim());
+                const year = parts.find(p => /^\d{4}/.test(p)) ?? '';
+                const status = parts.find(p => ['alive','dormant','dead','wound-down','wound down'].includes(p.toLowerCase()))?.toLowerCase().replace(' ','-') ?? '';
+
+                // Try to find matching project
+                const matchSlug = allProjects.find(p =>
+                  p.data.name.toLowerCase() === name.toLowerCase()
+                )?.slug;
+
+                return (
+                  <div class="flex gap-3 p-3 rounded-xl border" style="background: var(--card); border-color: var(--border);">
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2 mb-1">
+                        {matchSlug ? (
+                          <a href={`/projects/${matchSlug}`} class="font-medium text-sm hover:text-orange-500 transition-colors" style="color: var(--fg);">{name}</a>
+                        ) : (
+                          <span class="font-medium text-sm" style="color: var(--fg);">{name}</span>
+                        )}
+                        {year && <span class="text-xs font-mono" style="color: var(--muted);">{year}</span>}
+                        {status && <StatusBadge status={status} size="sm" />}
+                      </div>
+                      {mech && <p class="text-xs leading-relaxed" style="color: var(--muted);">{mech}</p>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+      </div>
+
+      <!-- Sidebar -->
+      <aside>
+        <div class="rounded-xl border p-5 space-y-5 sticky top-20" style="background: var(--card); border-color: var(--border);">
+          <div>
+            <div class="text-xs uppercase tracking-wider mb-2" style="color: var(--muted);">Category</div>
+            <span class="text-sm capitalize font-medium" style="color: var(--fg);">{d.category}</span>
+          </div>
+
+          {audiences.length > 0 && (
+            <div>
+              <div class="text-xs uppercase tracking-wider mb-2" style="color: var(--muted);">For</div>
+              <div class="flex flex-col gap-1">
+                {audiences.map(a => (
+                  <span class="text-xs capitalize" style="color: var(--fg);">{a.replace(/-/g, ' ')}</span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {archs.length > 0 && (
+            <div>
+              <div class="text-xs uppercase tracking-wider mb-2" style="color: var(--muted);">Archetype</div>
+              <div class="flex flex-wrap gap-1">
+                {archs.map(a => (
+                  <span class={`text-xs px-2 py-0.5 rounded-full font-medium ${archetypeColors[a] ?? ''}`}>{a}</span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {pastLines.length > 0 && (
+            <div class="rounded-lg p-3 text-center" style="background: var(--bg);">
+              <div class="text-2xl font-bold" style="color: var(--fg);">{pastLines.length}</div>
+              <div class="text-xs" style="color: var(--muted);">past attempts</div>
+            </div>
+          )}
+
+          <a href="/projects" class="flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium transition-colors">
+            Browse projects
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </a>
+        </div>
+      </aside>
+    </div>
+  </main>
+</Base>

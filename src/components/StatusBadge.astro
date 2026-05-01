@@ -1,0 +1,32 @@
+---
+interface Props {
+  status: string | null | undefined;
+  size?: 'sm' | 'md';
+}
+const { status, size = 'md' } = Astro.props;
+
+const labels: Record<string, string> = {
+  'alive': 'Alive',
+  'dormant': 'Dormant',
+  'dead': 'Dead',
+  'wound-down': 'Wound down',
+  'source-not-published': 'No source',
+};
+
+const cls: Record<string, string> = {
+  'alive': 'status-alive',
+  'dormant': 'status-dormant',
+  'dead': 'status-dead',
+  'wound-down': 'status-wound-down',
+};
+
+const key = status?.toLowerCase() ?? '';
+const label = labels[key] ?? status ?? '—';
+const colorCls = cls[key] ?? 'status-unknown';
+const sizeCls = size === 'sm' ? 'text-xs px-1.5 py-0.5' : 'text-xs px-2 py-0.5';
+---
+
+<span class={`inline-flex items-center rounded-full font-medium ${colorCls} ${sizeCls}`}>
+  {key === 'alive' && <span class="mr-1 w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>}
+  {label}
+</span>

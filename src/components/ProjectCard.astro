@@ -1,0 +1,109 @@
+---
+import StatusBadge from './StatusBadge.astro';
+import ProjectIcon from './ProjectIcon.astro';
+
+interface Props {
+  slug: string;
+  name: string;
+  description?: string | null;
+  status?: string | null;
+  year?: string | null;
+  categories?: string | null;
+  product_type?: string | null;
+  specs?: string | null;
+  builders?: string | null;
+  icon_url?: string | null;
+  icon_local?: string | null;
+  hackathon?: string | null;
+  layout?: 'card' | 'list' | 'row';
+}
+
+const {
+  slug, name, description, status, year, categories,
+  product_type, specs, builders, icon_url, icon_local,
+  hackathon, layout = 'card',
+} = Astro.props;
+
+const tags = [
+  ...(categories?.split(',').map(s => s.trim()) ?? []),
+  ...(specs?.split(',').map(s => s.trim()) ?? []),
+].filter(Boolean).slice(0, 4);
+---
+
+{layout === 'card' && (
+  <a
+    href={`/projects/${slug}`}
+    class="group flex flex-col gap-3 p-4 rounded-xl border transition-all hover:border-orange-300 hover:shadow-sm dark:hover:border-orange-800"
+    style="background: var(--card); border-color: var(--border);"
+  >
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <ProjectIcon name={name} iconUrl={icon_url} iconLocal={icon_local} size={36} />
+        <div class="min-w-0">
+          <div class="font-semibold text-sm truncate group-hover:text-orange-500 transition-colors" style="color: var(--fg);">{name}</div>
+          {year && <div class="text-xs" style="color: var(--muted);">{year}</div>}
+        </div>
+      </div>
+      <StatusBadge status={status} size="sm" />
+    </div>
+
+    {description && (
+      <p class="text-xs leading-relaxed line-clamp-2" style="color: var(--muted);">
+        {description}
+      </p>
+    )}
+
+    {tags.length > 0 && (
+      <div class="flex flex-wrap gap-1 mt-auto">
+        {tags.map(tag => (
+          <span class="text-xs px-2 py-0.5 rounded-full border" style="border-color: var(--border); color: var(--muted);">
+            {tag}
+          </span>
+        ))}
+      </div>
+    )}
+  </a>
+)}
+
+{layout === 'list' && (
+  <a
+    href={`/projects/${slug}`}
+    class="group flex items-center gap-4 px-3 py-2.5 rounded-lg border-b transition-colors hover:bg-orange-50 dark:hover:bg-orange-950/20"
+    style="border-color: var(--border);"
+  >
+    <ProjectIcon name={name} iconUrl={icon_url} iconLocal={icon_local} size={28} />
+    <div class="flex-1 min-w-0">
+      <span class="font-medium text-sm group-hover:text-orange-500 transition-colors" style="color: var(--fg);">{name}</span>
+      {description && (
+        <span class="hidden sm:inline text-xs ml-2" style="color: var(--muted);">— {description.slice(0, 80)}{description.length > 80 ? '…' : ''}</span>
+      )}
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      {year && <span class="text-xs font-mono" style="color: var(--muted);">{year}</span>}
+      <StatusBadge status={status} size="sm" />
+    </div>
+  </a>
+)}
+
+{layout === 'row' && (
+  <tr
+    class="group cursor-pointer border-b transition-colors hover:bg-orange-50 dark:hover:bg-orange-950/20"
+    style="border-color: var(--border);"
+    onclick={`window.location.href='/projects/${slug}'`}
+  >
+    <td class="py-2.5 px-3 w-8">
+      <ProjectIcon name={name} iconUrl={icon_url} iconLocal={icon_local} size={24} />
+    </td>
+    <td class="py-2.5 pr-4">
+      <span class="font-medium text-sm group-hover:text-orange-500 transition-colors" style="color: var(--fg);">{name}</span>
+    </td>
+    <td class="py-2.5 pr-4 font-mono text-xs" style="color: var(--muted);">{year ?? '—'}</td>
+    <td class="py-2.5 pr-4 text-xs hidden md:table-cell" style="color: var(--muted);">
+      {product_type?.split(',')[0]?.trim() ?? '—'}
+    </td>
+    <td class="py-2.5 pr-4 text-xs hidden lg:table-cell" style="color: var(--muted);">
+      {categories?.split(',').slice(0,2).map(s=>s.trim()).join(', ') ?? '—'}
+    </td>
+    <td class="py-2.5"><StatusBadge status={status} size="sm" /></td>
+  </tr>
+)}

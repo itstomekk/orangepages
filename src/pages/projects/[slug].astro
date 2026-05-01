@@ -1,0 +1,214 @@
+---
+import Base from '@/layouts/Base.astro';
+import Nav from '@/components/Nav.astro';
+import StatusBadge from '@/components/StatusBadge.astro';
+import ProjectIcon from '@/components/ProjectIcon.astro';
+import ProjectCard from '@/components/ProjectCard.astro';
+import { getCollection } from 'astro:content';
+
+export async function getStaticPaths() {
+  const projects = await getCollection('projects');
+  return projects.map(p => ({ params: { slug: p.slug }, props: { project: p } }));
+}
+
+const { project } = Astro.props;
+const d = project.data;
+
+// Related projects: same builder or same category
+const allProjects = await getCollection('projects');
+const myBuilders = new Set((d.builders ?? '').split(',').map(s => s.trim()).filter(Boolean));
+const myCategories = new Set((d.categories ?? '').split(',').map(s => s.trim()).filter(Boolean));
+
+const related = allProjects
+  .filter(p => p.slug !== project.slug)
+  .filter(p => {
+    const pBuilders = new Set((p.data.builders ?? '').split(',').map(s => s.trim()));
+    const pCats = new Set((p.data.categories ?? '').split(',').map(s => s.trim()));
+    return [...myBuilders].some(b => b && pBuilders.has(b)) ||
+      [...myCategories].some(c => c && pCats.has(c));
+  })
+  .slice(0, 4);
+
+function tag(val: string | null | undefined) {
+  return val && val !== 'null' && val !== 'none' ? val : null;
+}
+
+const builders = d.builders?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
+const builderSlugs = builders.map(b =>
+  b.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+);
+
+const tags = [
+  ...(d.categories?.split(',').map(s => s.trim()) ?? []),
+  ...(d.specs?.split(',').map(s => s.trim()) ?? []),
+  ...(d.product_type?.split(',').map(s => s.trim()) ?? []),
+].filter(t => t && t !== 'null');
+---
+
+<Base
+  title={d.name}
+  description={d.description ?? `${d.name} — a Bitcoin project`}
+>
+  <Nav />
+
+  <main id="main" class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+    <!-- Breadcrumb -->
+    <nav class="flex items-center gap-2 text-xs mb-6" style="color: var(--muted);">
+      <a href="/projects" class="hover:text-orange-500 transition-colors">Projects</a>
+      <span>›</span>
+      <span style="color: var(--fg);">{d.name}</span>
+    </nav>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <!-- Main column -->
+      <div class="lg:col-span-2">
+        <!-- Header -->
+        <div class="flex items-start gap-4 mb-6">
+          <ProjectIcon name={d.name} iconUrl={d.icon_url} iconLocal={d.icon_local} size={56} />
+          <div class="flex-1 min-w-0">
+            <div class="flex items-start gap-3 flex-wrap">
+              <h1 class="text-2xl font-bold tracking-tight" style="color: var(--fg);">{d.name}</h1>
+              <StatusBadge status={d.status} />
+            </div>
+            {d.year && <div class="text-sm mt-0.5" style="color: var(--muted);">{d.year} · {d.hackathon}</div>}
+          </div>
+        </div>
+
+        {d.description && (
+          <p class="text-base leading-relaxed mb-6" style="color: var(--fg);">{d.description}</p>
+        )}
+
+        <!-- Tags -->
+        {tags.length > 0 && (
+          <div class="flex flex-wrap gap-2 mb-8">
+            {tags.map(t => (
+              <a href={`/projects?q=${t}`}
+                class="text-xs px-2.5 py-1 rounded-full border transition-colors hover:border-orange-400 hover:text-orange-500"
+                style="border-color: var(--border); color: var(--muted);">{t}</a>
+            ))}
+          </div>
+        )}
+
+        <!-- Last activity -->
+        {tag(d.last_activity) && (
+          <section class="mb-8">
+            <h2 class="text-sm font-semibold uppercase tracking-wider mb-3" style="color: var(--muted);">Activity</h2>
+            <div class="rounded-xl p-4 text-sm leading-relaxed border" style="background: var(--card); border-color: var(--border); color: var(--fg);">
+              {d.last_activity}
+            </div>
+          </section>
+        )}
+
+        <!-- Awards -->
+        {tag(d.awards) && (
+          <section class="mb-8">
+            <h2 class="text-sm font-semibold uppercase tracking-wider mb-3" style="color: var(--muted);">Awards</h2>
+            <div class="flex items-center gap-2 text-sm">
+              <span class="text-amber-500">◆</span>
+              <span style="color: var(--fg);">{d.awards}</span>
+            </div>
+          </section>
+        )}
+
+        <!-- Related projects -->
+        {related.length > 0 && (
+          <section class="mt-10">
+            <h2 class="text-sm font-semibold uppercase tracking-wider mb-4" style="color: var(--muted);">Related Projects</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {related.map(p => (
+                <ProjectCard layout="card" slug={p.slug} {...p.data} />
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+
+      <!-- Sidebar -->
+      <aside>
+        <div class="rounded-xl border p-5 space-y-5 sticky top-20" style="background: var(--card); border-color: var(--border);">
+
+          <!-- Links -->
+          <div class="flex flex-col gap-2">
+            {tag(d.link) && (
+              <a href={d.link!} target="_blank" rel="noopener"
+                class="flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium transition-colors">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                Visit Project
+              </a>
+            )}
+            {tag(d.source_code) && d.source_code !== d.link && (
+              <a href={d.source_code!} target="_blank" rel="noopener"
+                class="flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-lg border text-sm font-medium transition-colors hover:border-orange-400 hover:text-orange-500"
+                style="border-color: var(--border); color: var(--muted);">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+                Source Code
+              </a>
+            )}
+          </div>
+
+          <hr style="border-color: var(--border);" />
+
+          <!-- Meta fields -->
+          <dl class="space-y-3 text-sm">
+            {[
+              { label: 'Status', value: d.status },
+              { label: 'Year', value: d.year },
+              { label: 'Team', value: tag(d.team) },
+              { label: 'Type', value: tag(d.product_type) },
+              { label: 'Language', value: tag(d.language) },
+              { label: 'License', value: tag(d.license) },
+              { label: 'Confidence', value: d.status_confidence },
+            ].filter(f => f.value).map(({ label, value }) => (
+              <div>
+                <dt class="text-xs uppercase tracking-wider mb-0.5" style="color: var(--muted);">{label}</dt>
+                <dd class="text-sm" style="color: var(--fg);">{value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <!-- Builders -->
+          {builders.length > 0 && (
+            <>
+              <hr style="border-color: var(--border);" />
+              <div>
+                <div class="text-xs uppercase tracking-wider mb-2" style="color: var(--muted);">Builder{builders.length > 1 ? 's' : ''}</div>
+                <div class="space-y-1.5">
+                  {builders.map((b, i) => (
+                    <a href={`/builders/${builderSlugs[i]}`}
+                      class="flex items-center gap-2 text-sm hover:text-orange-500 transition-colors"
+                      style="color: var(--fg);">
+                      <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white"
+                        style={`background: hsl(${Math.abs(b.charCodeAt(0)*31)%360},65%,55%);`}>
+                        {b[0]?.toUpperCase()}
+                      </span>
+                      {b}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          <!-- Hackathon source -->
+          {tag(d.hackathon) && tag(d.hackathon_slug) && (
+            <>
+              <hr style="border-color: var(--border);" />
+              <div>
+                <div class="text-xs uppercase tracking-wider mb-1.5" style="color: var(--muted);">Source Event</div>
+                <a href={`/sources/${d.hackathon_slug}`}
+                  class="text-sm hover:text-orange-500 transition-colors block"
+                  style="color: var(--fg);">{d.hackathon}</a>
+              </div>
+            </>
+          )}
+
+          {tag(d.last_analyzed) && (
+            <div class="text-xs pt-2" style="color: var(--muted);">
+              Last analyzed: {d.last_analyzed}
+            </div>
+          )}
+        </div>
+      </aside>
+    </div>
+  </main>
+</Base>
